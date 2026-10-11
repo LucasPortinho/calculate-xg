@@ -1,5 +1,6 @@
 from statsbombpy import sb
 from utils.shot_stats import get_shot_distance, get_shot_angle
+from sklearn.model_selection import train_test_split
 
 import pandas as pd
 import numpy as np
@@ -31,8 +32,16 @@ def get_match_shots(match_id: int) -> pd.DataFrame:
     
     return df_shots
 
-match_id = 3869685
-useful_attrs = ["player", "x", "y", "distance", "angle", "shot_body_part", "shot_technique", "under_pressure"]
 
+match_id = 3869685
 df_shots = get_match_shots(match_id)
-print(df_shots[useful_attrs])
+
+numeric_cols = ["distance", "angle", "under_pressure"]
+categoric_cols = ["shot_body_part", "shot_technique"]
+X_attrs = [*numeric_cols, *categoric_cols]
+
+X = df_shots[X_attrs]
+y = df_shots["goal"]
+
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, stratify=y, random_state=42)
+
