@@ -4,10 +4,10 @@ from utils.shot_stats import get_shot_distance, get_shot_angle
 import pandas as pd
 import numpy as np
 
-df = sb.events(match_id=3869685)
-df = df.dropna(subset=['location']).copy()
+df_events = sb.events(match_id=3869685)
+df_events = df_events.dropna(subset=['location']).copy()
 
-df_shots = df[df["type"] == "Shot"].copy()
+df_shots: pd.DataFrame = df_events[df_events["type"] == "Shot"].copy()
 
 # pegando a coluna location em [X, Y]
 df_shots[["x", "y"]] = df_shots["location"].apply(pd.Series)
@@ -15,5 +15,7 @@ df_shots[["x", "y"]] = df_shots["location"].apply(pd.Series)
 df_shots["angle"] = df_shots.apply(lambda l: get_shot_angle(l["x"], l["y"]), axis=1)
 df_shots["distance"] = df_shots.apply(lambda l: get_shot_distance(l["x"], l["y"]), axis=1)
 
-print(df_shots[["player", "distance", "angle"]].head())
+useful_attrs = ["player", "distance", "angle", "shot_body_part", "shot_technique", "under_pressure" ""]
+
+print(df_shots[useful_attrs].head())
 print("test")
