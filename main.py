@@ -16,3 +16,4 @@ df_shots["angle"] = df_shots.apply(lambda l: get_shot_angle(l["x"], l["y"]), axi
 df_shots["distance"] = df_shots.apply(lambda l: get_shot_distance(l["x"], l["y"]), axis=1)
 
 print(df_shots[["player", "distance", "angle"]].head())
+print("test")
