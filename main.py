@@ -1,6 +1,11 @@
 from statsbombpy import sb
 from utils.shot_stats import get_shot_distance, get_shot_angle
+
+from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler, OneHotEncoder
+from sklearn.compose import ColumnTransformer
+from sklearn.pipeline import Pipeline
 
 import pandas as pd
 import numpy as np
@@ -45,3 +50,25 @@ y = df_shots["goal"]
 
 X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, stratify=y, random_state=42)
 
+# transform data
+pre_processing = ColumnTransformer(
+    transformers=[
+        ("num", StandardScaler(), numeric_cols),
+        ("cat", OneHotEncoder(handle_unknown="ignore"), categoric_cols)
+    ],
+    remainder="passthrough"
+)
+
+model = LogisticRegression()
+
+pipeline_xg = Pipeline(
+    steps=[
+        ("pre_processing", pre_processing),
+        ("classifier", model)
+    ]
+)
+
+pipeline_xg.fit(X_train, y_train)
+score = pipeline_xg.score(X_test, y_test)
+
+print(f"Score: {score:.2%}")
