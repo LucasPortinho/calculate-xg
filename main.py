@@ -16,6 +16,7 @@ def get_match_shots(match_id: int) -> pd.DataFrame:
     df_shots["angle"] = df_shots.apply(lambda l: get_shot_angle(l["x"], l["y"]), axis=1)
     df_shots["distance"] = df_shots.apply(lambda l: get_shot_distance(l["x"], l["y"]), axis=1)
     df_shots["under_pressure"] = df_shots["under_pressure"].fillna(0).astype(np.int32)
+    return df_shots
 
 match_id = 3869685
 useful_attrs = ["player", "distance", "angle", "shot_body_part", "shot_technique", "under_pressure"]
