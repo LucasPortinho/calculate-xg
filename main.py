@@ -1,5 +1,7 @@
 from statsbombpy import sb
 from utils.shot_stats import get_shot_distance, get_shot_angle
+from utils.plot import plot_shot
+import warnings
 
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import train_test_split
@@ -10,12 +12,17 @@ from sklearn.pipeline import Pipeline
 import pandas as pd
 import numpy as np
 
-def get_match_shots(match_id: int) -> pd.DataFrame:
-    df_events = sb.events(match_id=match_id)
-    df_events = df_events.dropna(subset=['location']).copy()
+def get_competition_shots(country: str, division: str, season: str) -> pd.DataFrame:
 
-    df_shots: pd.DataFrame = df_events[df_events["type"] == "Shot"].copy()
-    
+    # Actually getting the data direct from the competition
+    df_shots = sb.competition_events(
+    country=country, 
+    division=division, 
+    season=season,
+    filters={"type": "Shot"} 
+    )
+
+    df_shots = df_shots.dropna(subset=['location']).copy()
     df_shots = df_shots[df_shots['shot_type'] != 'Penalty']
     df_shots = df_shots.dropna(subset=["shot_body_part"])
 
@@ -37,38 +44,45 @@ def get_match_shots(match_id: int) -> pd.DataFrame:
     
     return df_shots
 
+warnings.filterwarnings("ignore", message="credentials were not supplied")
 
-match_id = 3869685
-df_shots = get_match_shots(match_id)
+if __name__ == '__main__':
+    country="Germany"
+    division="1. Bundesliga"
+    season="2023/2024"
+    df_shots = get_competition_shots(country, division, season)
 
-numeric_cols = ["distance", "angle", "under_pressure"]
-categoric_cols = ["shot_body_part", "shot_technique"]
-X_attrs = [*numeric_cols, *categoric_cols]
+    numeric_cols = ["distance", "angle", "under_pressure"]
+    categoric_cols = ["shot_body_part", "shot_technique"]
+    X_attrs = [*numeric_cols, *categoric_cols]
 
-X = df_shots[X_attrs]
-y = df_shots["goal"]
+    X = df_shots[X_attrs]
+    y = df_shots["goal"]
 
-X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, stratify=y, random_state=42)
+    shot = df_shots.iloc[0]
+    plot_shot(shot)
 
-# transform data
-pre_processing = ColumnTransformer(
-    transformers=[
-        ("num", StandardScaler(), numeric_cols),
-        ("cat", OneHotEncoder(handle_unknown="ignore"), categoric_cols)
-    ],
-    remainder="passthrough"
-)
+    X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, stratify=y, random_state=42)
 
-model = LogisticRegression()
+    # transform data
+    pre_processing = ColumnTransformer(
+        transformers=[
+            ("num", StandardScaler(), numeric_cols),
+            ("cat", OneHotEncoder(handle_unknown="ignore"), categoric_cols)
+        ],
+        remainder="passthrough"
+    )
 
-pipeline_xg = Pipeline(
-    steps=[
-        ("pre_processing", pre_processing),
-        ("classifier", model)
-    ]
-)
+    model = LogisticRegression()
 
-pipeline_xg.fit(X_train, y_train)
-score = pipeline_xg.score(X_test, y_test)
+    pipeline_xg = Pipeline(
+        steps=[
+            ("pre_processing", pre_processing),
+            ("classifier", model)
+        ]
+    )
 
-print(f"Score: {score:.2%}")
+    pipeline_xg.fit(X_train, y_train)
+    score = pipeline_xg.score(X_test, y_test)
+
+    print(f"Score: {score:.2%}")
