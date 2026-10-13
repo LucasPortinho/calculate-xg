@@ -56,6 +56,16 @@ def get_competition_shots(country: str, division: str, season: str) -> pd.DataFr
     
     return df_shots
 
+
+def get_multiple_seasons_shots(country: str, division: str, seasons: list[str]) -> pd.DataFrame:
+    all_shots = []
+    for season in seasons:
+        df_season = get_competition_shots(country, division, season)
+        df_season["season"] = season
+        all_shots.append(df_season)
+    
+    return pd.concat(all_shots, ignore_index=True)
+
 warnings.filterwarnings("ignore", message="credentials were not supplied")
 
 log_reg_param_grid = [
@@ -82,17 +92,14 @@ xg_param_grid = [
 ]
 
 if __name__ == '__main__':
-    country="Germany"
-    division="1. Bundesliga"
-    season="2023/2024"
+    country = "Spain"
+    division = "La Liga"
+    seasons = ["2020/2021", "2019/2020", "2018/2019"]
 
-    df_shots = get_competition_shots(country, division, season)
+    df_shots = get_multiple_seasons_shots(country, division, seasons)
 
-    numeric_cols = [
-        "distance", "angle", "under_pressure", "shot_deflected",
-        "shot_follows_dribble"
-    ]
-    categoric_cols = ["shot_technique"]
+    numeric_cols = ["distance", "angle", "under_pressure", "shot_deflected"]
+    categoric_cols = ["shot_technique", "dominant_foot", "play_pattern"]
     X_attrs = [*numeric_cols, *categoric_cols]
 
     X = df_shots[X_attrs]
