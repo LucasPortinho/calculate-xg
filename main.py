@@ -1,8 +1,10 @@
 from statsbombpy import sb
 
 from utils.shot_stats import get_shot_distance, get_shot_angle
-from utils.plot import plot_shot
+from utils.plot import plot_shot, plot_shots
 from utils.dominant_foot import get_competition_players_dominant_foot
+from utils.corr_matrix import get_corr_matrix
+from utils.treat_data import fill_boolean
 
 import warnings
 
@@ -42,10 +44,12 @@ def get_competition_shots(country: str, division: str, season: str) -> pd.DataFr
     
     df_shots["goal"] = np.where(df_shots["shot_outcome"] == "Goal", 1, 0)
 
-    if "under_pressure" in df_shots.columns:
-        df_shots["under_pressure"] = df_shots["under_pressure"].fillna(0).astype(np.int32)
-    else:
-        df_shots["under_pressure"] = 0
+    bool_attrs = [
+        "under_pressure", "shot_deflected", "shot_one_on_one", 
+        "shot_first_time", "shot_open_goal", "shot_follows_dribble"
+    ]
+
+    df_shots = fill_boolean(df_shots, bool_attrs)
 
     if "play_pattern" in df_shots.columns:
         df_shots['play_pattern'] = df_shots['play_pattern'].fillna('Regular Play')
@@ -84,8 +88,11 @@ if __name__ == '__main__':
 
     df_shots = get_competition_shots(country, division, season)
 
-    numeric_cols = ["distance", "angle", "under_pressure"]
-    categoric_cols = ["shot_body_part", "shot_technique", "dominant_foot"]
+    numeric_cols = [
+        "distance", "angle", "under_pressure", "shot_deflected",
+        "shot_follows_dribble"
+    ]
+    categoric_cols = ["shot_technique"]
     X_attrs = [*numeric_cols, *categoric_cols]
 
     X = df_shots[X_attrs]
@@ -133,7 +140,6 @@ if __name__ == '__main__':
     print(f"Log Loss: {log:.4f}")
     print(f"MAE: {mae:.4f}")
 
-    # DataFrame com os resultados do teste
     df_results = df_shots.loc[X_test.index, ["player", "shot_statsbomb_xg", "goal"]].copy()
     df_results["proba"] = probas
     df_results = df_results[["player", "proba", "shot_statsbomb_xg", "goal"]].rename(
