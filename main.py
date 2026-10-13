@@ -1,10 +1,13 @@
 from statsbombpy import sb
+
 from utils.shot_stats import get_shot_distance, get_shot_angle
 from utils.plot import plot_shot
+from utils.dominant_foot import get_competition_players_dominant_foot
+
 import warnings
 
 from sklearn.linear_model import LogisticRegression
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import train_test_split, GridSearchCV
 from sklearn.preprocessing import StandardScaler, OneHotEncoder
 from sklearn.compose import ColumnTransformer
 from sklearn.pipeline import Pipeline
@@ -13,8 +16,6 @@ import pandas as pd
 import numpy as np
 
 def get_competition_shots(country: str, division: str, season: str) -> pd.DataFrame:
-
-    # Actually getting the data direct from the competition
     df_shots = sb.competition_events(
     country=country, 
     division=division, 
@@ -32,6 +33,10 @@ def get_competition_shots(country: str, division: str, season: str) -> pd.DataFr
     # tratando os dados
     df_shots["angle"] = get_shot_angle(df_shots["x"], df_shots["y"])
     df_shots["distance"] = get_shot_distance(df_shots["x"], df_shots["y"])
+    
+    player_feet = get_competition_players_dominant_foot(country, division, season)
+    df_shots["dominant_foot"] = df_shots["player_id"].map(player_feet).fillna("Unknown")
+    
     df_shots["goal"] = np.where(df_shots["shot_outcome"] == "Goal", 1, 0)
 
     if "under_pressure" in df_shots.columns:
@@ -46,21 +51,34 @@ def get_competition_shots(country: str, division: str, season: str) -> pd.DataFr
 
 warnings.filterwarnings("ignore", message="credentials were not supplied")
 
+reg_log_param_grid = [
+    {
+        'classifier__solver': ['saga'],
+        'classifier__l1_ratio': [0.0, 1.0],  
+        'classifier__C': [0.01, 0.1, 1.0, 10.0],
+        'classifier__class_weight': [None, 'balanced'],
+        'classifier__max_iter': [1000]
+    }
+]
+
+xg_param_grid = []
+
 if __name__ == '__main__':
     country="Germany"
     division="1. Bundesliga"
     season="2023/2024"
+
     df_shots = get_competition_shots(country, division, season)
 
     numeric_cols = ["distance", "angle", "under_pressure"]
-    categoric_cols = ["shot_body_part", "shot_technique"]
+    categoric_cols = ["shot_body_part", "shot_technique", "dominant_foot"]
     X_attrs = [*numeric_cols, *categoric_cols]
 
     X = df_shots[X_attrs]
     y = df_shots["goal"]
 
     shot = df_shots.iloc[0]
-    plot_shot(shot)
+    print(shot["shot_freeze_frame"])
 
     X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, stratify=y, random_state=42)
 
@@ -74,7 +92,7 @@ if __name__ == '__main__':
     )
 
     model = LogisticRegression()
-
+    
     pipeline_xg = Pipeline(
         steps=[
             ("pre_processing", pre_processing),
@@ -82,7 +100,30 @@ if __name__ == '__main__':
         ]
     )
 
-    pipeline_xg.fit(X_train, y_train)
-    score = pipeline_xg.score(X_test, y_test)
+    grid_search = GridSearchCV(
+        estimator=pipeline_xg,
+        param_grid=reg_log_param_grid,
+        cv=5,
+        scoring='neg_log_loss', 
+        n_jobs=-1,
+        verbose=1
+    )
+
+    grid_search.fit(X_train, y_train)
+    best_estimator = grid_search.best_estimator_
+
+    probas = best_estimator.predict_proba(X_test)[:, 1]
+    score = best_estimator.score(X_test, y_test)
 
     print(f"Score: {score:.2%}")
+
+    # DataFrame com os resultados do teste
+    df_results = df_shots.loc[X_test.index, ["player", "shot_statsbomb_xg", "goal"]].copy()
+    df_results["proba"] = probas
+    df_results = df_results[["player", "proba", "shot_statsbomb_xg", "goal"]].rename(
+        columns={"shot_statsbomb_xg": "real_xg"}
+    )
+
+    print("\n--- Resultados no conjunto de teste ---")
+    print(df_results)
+
