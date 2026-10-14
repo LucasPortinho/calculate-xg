@@ -1,6 +1,7 @@
 import warnings
 
 from utils.extract_data import get_multiple_seasons_shots
+from utils.shot_stats import count_opponents_within_radius
 
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import train_test_split, GridSearchCV
@@ -41,7 +42,12 @@ if __name__ == '__main__':
 
     df_shots = get_multiple_seasons_shots(country, division, seasons)
 
-    numeric_cols = ["distance", "angle", "under_pressure", "shot_deflected"]
+    df_shots["opponents_in_radius"] = df_shots.apply(
+        lambda row: count_opponents_within_radius(row["shot_freeze_frame"], row["x"], row["y"], radius=3.0),
+        axis=1
+    )
+
+    numeric_cols = ["distance", "angle", "under_pressure", "shot_deflected", "opponents_in_radius"]
     categoric_cols = ["shot_technique", "dominant_foot", "play_pattern"]
     X_attrs = [*numeric_cols, *categoric_cols]
 
